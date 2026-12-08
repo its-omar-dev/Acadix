@@ -1,4 +1,3 @@
-"""Environment-backed application settings."""
 import os
 
 

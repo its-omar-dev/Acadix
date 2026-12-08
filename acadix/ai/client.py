@@ -123,13 +123,34 @@ TUTOR_MODES = {
 }
 
 
-def chat_with_tutor(messages, mode="simple", topic=""):
+def chat_with_tutor(messages, mode="simple", topic="", course_context=None):
     """Answer one bounded tutoring turn using the existing Groq key and model fallback."""
     client = _get_client()
     if client is None:
         return None
 
     style = TUTOR_MODES.get(mode, TUTOR_MODES["simple"])
+    ctx = course_context if isinstance(course_context, dict) else {}
+    lesson_title = str(ctx.get("title") or "").strip()[:240]
+    lesson_platform = str(ctx.get("platform") or "").strip()[:100]
+    lesson_link = str(ctx.get("link") or "").strip()[:500]
+    lesson_index = ctx.get("index")
+    lesson_total = ctx.get("total")
+
+    course_block = ""
+    if lesson_title:
+        pos_text = ""
+        if isinstance(lesson_index, int) and isinstance(lesson_total, int) and lesson_total > 0:
+            pos_text = f" (الدرس {lesson_index + 1} من {lesson_total} في القائمة)"
+        course_block = (
+            f"\nالدرس/الفيديو المختار حالياً: {lesson_title}{pos_text}"
+            + (f" | المنصة: {lesson_platform}" if lesson_platform else "")
+            + (f" | الرابط: {lesson_link}" if lesson_link else "")
+            + "\nاشرح هذا الدرس بشكل متدرج (وحدة تلو الأخرى) وساعد الطالب على إكماله بالكامل، "
+            "ثم اقترح ما يدرسه بعده عند إنهاء الجزء الحالي. لا تدّعِ أنك شاهدت أو فرّغت نص الفيديو "
+            "إذا لم يرد في المحادثة، بل ابنِ الشرح بدقة على عنوان الدرس ومحاوره المتوقعة."
+        )
+
     system_prompt = (
         "أنت المدرّس الذكي في منصة Acadix. مهمتك تعليم الطالب لا مجرد إعطائه الإجابة. "
         "أجب باللغة العربية ما لم يطلب الطالب لغة أخرى. "
@@ -137,7 +158,8 @@ def chat_with_tutor(messages, mode="simple", topic=""):
         "إذا لم تعرف فقل ذلك بوضوح. استخدم أمثلة مناسبة لمستوى الطالب، "
         "وقسّم الشرح الطويل إلى أجزاء صغيرة. لا تدّعِ أنك نفذت كوداً أو تحققت من نتيجة لم تنفذها. "
         f"أسلوب الشرح المطلوب: {style} "
-        f"الموضوع الذي يتعلمه الطالب (إن وجد): {topic[:120]}"
+        f"الموضوع العام (إن وجد): {topic[:120]}"
+        f"{course_block}"
     )
     now = time.time()
     for model in MODELS:
@@ -150,7 +172,7 @@ def chat_with_tutor(messages, mode="simple", topic=""):
                 model=model,
                 messages=[{"role": "system", "content": system_prompt}, *messages],
                 temperature=0.6,
-                max_tokens=1000,
+                max_tokens=1100,
                 **extra,
             )
             content = response.choices[0].message.content

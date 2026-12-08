@@ -1,6 +1,7 @@
-"""Password and OAuth authentication routes for Acadix."""
+"""Password and GitHub/Google OAuth authentication routes for Acadix."""
 import hmac
 import re
+import secrets
 
 from authlib.integrations.flask_client import OAuth
 from flask import (
@@ -32,6 +33,7 @@ _EMAIL = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
 def init_auth(app):
     oauth = OAuth(app)
     app.extensions["oauth"] = oauth
+
     google_id = app.config.get("GOOGLE_CLIENT_ID")
     google_secret = app.config.get("GOOGLE_CLIENT_SECRET")
     app.config["GOOGLE_OAUTH_ENABLED"] = bool(google_id and google_secret)
@@ -62,8 +64,6 @@ def init_auth(app):
 def _csrf_token():
     token = session.get("csrf_token")
     if not token:
-        import secrets
-
         token = secrets.token_urlsafe(32)
         session["csrf_token"] = token
     return token
@@ -73,6 +73,15 @@ def _valid_csrf():
     supplied = request.form.get("csrf_token", "")
     expected = session.get("csrf_token", "")
     return bool(expected and supplied and hmac.compare_digest(supplied, expected))
+
+
+def _strong_password(password: str) -> bool:
+    return (
+        10 <= len(password) <= 128
+        and any(ch.isupper() for ch in password)
+        and any(ch.islower() for ch in password)
+        and any(ch.isdigit() for ch in password)
+    )
 
 
 def _page(mode, error=None):
@@ -104,20 +113,27 @@ def register():
     ip = request.remote_addr or "unknown"
     if too_many("register:" + ip, limit=5, window=3600):
         return _page("register", "محاولات كثيرة. حاول بعد ساعة."), 429
+
     email = (request.form.get("email") or "").strip().lower()
     name = (request.form.get("display_name") or "").strip()
     password = request.form.get("password") or ""
+
     if not _EMAIL.fullmatch(email) or len(email) > 254:
         return _page("register", "أدخل بريداً إلكترونياً صحيحاً."), 400
-    if len(name) < 2 or len(name) > 80:
-        return _page("register", "الاسم يجب أن يكون بين حرفين و80 حرفاً."), 400
-    if len(password) < 10 or len(password) > 128:
-        return _page("register", "كلمة المرور يجب أن تكون بين 10 و128 حرفاً."), 400
+    if len(name) < 2 or len(name) > 80 or any(not ch.isprintable() for ch in name):
+        return _page("register", "الاسم يجب أن يكون بين حرفين و80 حرفاً صالحاً."), 400
+    if not _strong_password(password):
+        return _page(
+            "register",
+            "كلمة المرور يجب أن تكون بين 10 و128 حرفاً وتشمل حرفاً كبيراً وحرفاً صغيراً ورقماً.",
+        ), 400
     if current_app.extensions.get("acadix_engine") is None:
         return _page("register", "قاعدة البيانات غير متاحة حالياً. حاول لاحقاً."), 503
+
     user = create_password_user(email, name, generate_password_hash(password))
     if not user:
         return _page("register", "هذا البريد مسجّل مسبقاً. جرّب تسجيل الدخول."), 409
+
     _login_user(user)
     return redirect(url_for("main.home"))
 
@@ -134,13 +150,16 @@ def login():
     ip = request.remote_addr or "unknown"
     if too_many("login:" + ip, limit=8, window=900):
         return _page("login", "محاولات تسجيل دخول كثيرة. حاول بعد 15 دقيقة."), 429
+
     email = (request.form.get("email") or "").strip().lower()
     password = request.form.get("password") or ""
     if current_app.extensions.get("acadix_engine") is None:
         return _page("login", "قاعدة البيانات غير متاحة حالياً. حاول لاحقاً."), 503
+
     password_hash = get_password_hash(email)
     if not password_hash or not check_password_hash(password_hash, password):
         return _page("login", "البريد الإلكتروني أو كلمة المرور غير صحيحة."), 401
+
     user = get_user_by_email(email)
     _login_user(user)
     return redirect(url_for("main.home"))
@@ -158,7 +177,7 @@ def logout():
 def google_login():
     client = current_app.extensions.get("oauth")
     if not client or not current_app.config.get("GOOGLE_OAUTH_ENABLED"):
-        return _page("login", "تسجيل Google غير مهيأ بعد. أضف مفاتيح OAuth في إعدادات الاستضافة."), 503
+        return _page("login", "تسجيل Google غير مهيأ بعد."), 503
     redirect_uri = url_for("auth.google_callback", _external=True, _scheme="https")
     return client.google.authorize_redirect(redirect_uri)
 
@@ -246,11 +265,13 @@ def update_profile():
         session.clear()
         return redirect(url_for("auth.login"))
     display_name = (request.form.get("display_name") or "").strip()
-    if len(display_name) < 2 or len(display_name) > 80:
+    if len(display_name) < 2 or len(display_name) > 80 or any(not ch.isprintable() for ch in display_name):
         user = get_user_by_id(user_id)
         return render_template(
-            "profile.html", user=user, csrf_token=_csrf_token(),
-            error="الاسم يجب أن يكون بين حرفين و80 حرفاً.",
+            "profile.html",
+            user=user,
+            csrf_token=_csrf_token(),
+            error="الاسم يجب أن يكون بين حرفين و80 حرفاً صالحاً.",
         ), 400
     user = update_user_profile(user_id, display_name)
     if not user:

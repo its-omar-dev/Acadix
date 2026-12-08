@@ -256,8 +256,37 @@ def tutor_chat():
     if safe_messages[-1]["role"] != "user":
         return jsonify(error="آخر رسالة يجب أن تكون من الطالب."), 400
 
+    raw_ctx = data.get("course_context")
+    course_context = None
+    if isinstance(raw_ctx, dict):
+        title = raw_ctx.get("title")
+        platform = raw_ctx.get("platform")
+        link = raw_ctx.get("link")
+        index = raw_ctx.get("index")
+        total = raw_ctx.get("total")
+        safe_link = ""
+        if isinstance(link, str) and link.strip():
+            try:
+                parsed = urlsplit(link.strip())
+                if parsed.scheme in {"https", "http"} and parsed.hostname and not parsed.username and not parsed.password:
+                    safe_link = link.strip()[:500]
+            except ValueError:
+                safe_link = ""
+        course_context = {
+            "title": title.strip()[:240] if isinstance(title, str) else "",
+            "platform": platform.strip()[:100] if isinstance(platform, str) else "",
+            "link": safe_link,
+            "index": index if isinstance(index, int) and not isinstance(index, bool) and index >= 0 else None,
+            "total": total if isinstance(total, int) and not isinstance(total, bool) and total > 0 else None,
+        }
+
     try:
-        answer = chat_with_tutor(safe_messages, mode=mode, topic=topic)
+        answer = chat_with_tutor(
+            safe_messages,
+            mode=mode,
+            topic=topic,
+            course_context=course_context,
+        )
     except Exception:
         current_app.logger.exception("AI tutor request failed")
         answer = None
