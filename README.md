@@ -12,7 +12,6 @@
 - [الميزات](#الميزات)
 - [التشغيل على جهازك خطوة بخطوة](#التشغيل-على-جهازك-خطوة-بخطوة)
 - [استخدام الخرائط الجاهزة (اختياري)](#استخدام-الخرائط-الجاهزة-اختياري)
-- [حل المشاكل الشائعة](#حل-المشاكل-الشائعة)
 
 ---
 
@@ -67,16 +66,36 @@
 
 ```bash
 git clone [https://github.com/its-omar-dev/Acadix.git](https://github.com/its-omar-dev/Acadix.git)
-cd Acadix
-2. إنشاء بيئة افتراضية وتفعيلهاعلى ويندوز:PowerShellpython -m venv venv
-venv\Scripts\activate
-على لينكس وماك:Bashpython3 -m venv venv
-source venv/bin/activate
-3. تثبيت المكتبات المطلوبةBashpip install -r requirements.txt
-4. ضبط مفتاح GROQ_API_KEY في نافذة الطرفية الحاليةعلى ويندوز (PowerShell):PowerShell$env:GROQ_API_KEY="ضع_مفتاحك_هنا"
-على ويندوز (CMD):DOSset GROQ_API_KEY=ضع_مفتاحك_هنا
-على لينكس وماك:Bashexport GROQ_API_KEY="ضع_مفتاحك_هنا"
-يبقى المتغير فعّالاً في نافذة الطرفية المفتوحة حالياً؛ إذا أغلقت النافذة فأعد كتابة الأمر قبل التشغيل، ولا تضع مفتاحك السري داخل ملفات الكود المرفوعة على GitHub.5. تشغيل التطبيقBashpython app.py
-6. فتح الأداة في المتصفحافتح المتصفح وتوجّه إلى العنوان الظاهر في الطرفية (غالباً http://127.0.0.1:5000). لإيقاف التشغيل اضغط Ctrl + C داخل الطرفية.استخدام الخرائط الجاهزة (اختياري)يمكنك توليد مجموعة من الخرائط للمواضيع الشائعة وحفظها في ملف popular.json بجانب app.py لتسريع عرضها وتقليل استهلاك حصة Groq:PowerShell$env:GROQ_API_KEY="ضع_مفتاحك_هنا"
-python make_popular.py
-حل المشاكل الشائعةالمشكلةالحلModuleNotFoundErrorتأكد من تفعيل البيئة الافتراضية ثم نفّذ pip install -r requirements.txtظهور رسالة «تعذّر توليد الخارطة»تأكد من ضبط GROQ_API_KEY داخل نفس نافذة الطرفية التي شغّلت منها python app.py«الخدمة مشغولة»قد تكون الحصة المجانية للموديلات مضغوطة مؤقتاً؛ انتظر بضع دقائق ثم أعد المحاولةخطأ Address already in useالمنفذ 5000 مستخدم حالياً؛ أغلق البرنامج الآخر أو أعد تشغيل الطرفيةالأمر لا يعمل في ويندوزاستخدم $env: في PowerShell أو set في CMD بدلاً من export
+cd Acadix```
+
+
+
+2. إنشاء بيئة افتراضية وتفعيلها على ويندوز :
+```PowerShell
+python -m venv venv
+venv\Scripts\activate```
+على لينكس وماك:
+```bash
+python3 -m venv venv
+source venv/bin/activate```
+3. تثبيت المكتبات المطلوبة
+```bash
+pip install -r requirements.txt```
+4. ضبط مفتاح GROQ_API_KEY في نافذة الطرفية الحاليةعلى ويندوز (PowerShell):
+```PowerShell
+$env:GROQ_API_KEY="ضع_مفتاحك_هنا"```
+على ويندوز (CMD):
+```bash
+set GROQ_API_KEY=ضع_مفتاحك_هنا```
+على لينكس وماك:
+```bash
+export GROQ_API_KEY="ضع_مفتاحك_هنا"```
+5. تشغيل الاداه
+```bash
+python app.py```
+6. فتح الأداة في المتصفح وتوجّه إلى العنوان الظاهر في الطرفية (غالباً http://127.0.0.1:5000). لإيقاف التشغيل اضغط Ctrl + C داخل الطرفية.استخدام الخرائط الجاهزة (اختياري)يمكنك توليد مجموعة من الخرائط للمواضيع الشائعة وحفظها في ملف popular.json بجانب app.py لتسريع عرضها
+```PowerShell
+$env:GROQ_API_KEY="ضع_مفتاحك_هنا"```
+
+```bash
+python make_popular.py```
